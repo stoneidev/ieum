@@ -23,6 +23,18 @@ enum WhatsNewCatalog {
 
     private static func all() -> [WhatsNewPage] { [
         WhatsNewPage(
+            id: "marks", introduced: "0.19.0", art: .menu,
+            title: tr("Mark a moment to come back to", "다시 볼 순간을 표시하세요"),
+            body: tr("Didn't catch it, or need to check it later? Press ⌃⌥M (or Mark this moment in the ⋯ and menu-bar menus), or tap the star beside a line in the panel. Marked sentences get a ★ in the transcript and the Markdown notes, and are listed in the minutes draft.",
+                     "놓쳤거나 나중에 확인할 말이 나오면 ⌃⌥M(또는 ⋯ 메뉴, 메뉴바의 '이 순간 표시')을 누르거나, 패널에서 줄 옆의 별을 누르세요. 표시한 문장은 기록과 Markdown 노트에 ★로 남고, 회의록 초안에도 모입니다.")
+        ),
+        WhatsNewPage(
+            id: "save-status", introduced: "0.19.0", art: .tryIt,
+            title: tr("See that it is being saved", "저장되고 있는지 바로 보입니다"),
+            body: tr("The panel now says Saving automatically while captions run and Saved when they stop, and the bar says Transcript saved. Click it to see the file in Finder. Only the text is kept, on this Mac, never the audio.",
+                     "자막이 도는 동안 패널에 '자동 저장 중', 멈추면 '저장됨'이 나오고, 자막 바에는 '기록이 저장되었습니다'가 보입니다. 누르면 Finder에서 파일을 보여 줍니다. 글자만 이 Mac에 남고, 음성은 저장하지 않습니다.")
+        ),
+        WhatsNewPage(
             id: "pause", introduced: "0.18.0", art: .menu,
             title: tr("Pause without ending the conversation", "대화를 끝내지 않고 잠깐 멈추기"),
             body: tr("Press ⌃⌥P (or Pause captions in the ⋯ and menu-bar menus) for a private moment or a side conversation. What is said meanwhile is neither recognized nor written down, and pressing it again carries on in the same transcript.",
