@@ -122,8 +122,13 @@ struct OverlayMenuButton: NSViewRepresentable {
                     + (model.globalShortcuts ? "   ⌃⌥P" : ""),
                 enabled: model.canPause || model.isPaused
             ) { model.togglePause() })
+            menu.addItem(ActionItem(
+                "★ " + tr("Mark this moment", "이 순간 표시") + (model.globalShortcuts ? "   ⌃⌥M" : ""),
+                enabled: model.canMark
+            ) { model.markMoment() })
             menu.addItem(ActionItem(tr("New conversation", "새 대화"), enabled: model.canStartNewConversation) { model.startNewConversation() })
             menu.addItem(ActionItem(tr("Name this meeting…", "이 회의에 이름 붙이기…"), enabled: model.canNameLastTranscript) { model.renameLastTranscript() })
+            menu.addItem(ActionItem(model.saveState.file == nil ? tr("Open transcript folder", "기록 폴더 열기") : tr("Show transcript in Finder", "Finder에서 기록 보기")) { model.showTranscriptInFinder() })
             if model.offersMinutes {
                 menu.addItem(ActionItem(model.scenario.notesTitle + tr(" draft…", " 초안…"), enabled: model.canMakeMinutes) { model.showMinutes(start: true) })
             }

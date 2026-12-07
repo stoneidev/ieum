@@ -59,6 +59,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             .init(keyCode: 37) { [model] in model.swapDirection() },         // L
             .init(keyCode: 15) { [model] in model.openReply() },             // R
             .init(keyCode: 35) { [model] in model.togglePause() },           // P
+            .init(keyCode: 46) { [model] in model.markMoment() },            // M
         ])
         hotKeys?.setEnabled(model.globalShortcuts)
         model.startWatchingMeetingApps()

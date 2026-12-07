@@ -115,6 +115,19 @@ struct MinutesPanelView: View {
             }
         }
 
+        let marked = model.minutesEntries.enumerated().filter { $0.element.marked }
+        if !marked.isEmpty {
+            // The person's own marks, word for word from the transcript: nothing here is written by the model.
+            section("★ " + MinutesMarkdown.markedHeading(language: language)) {
+                ForEach(marked, id: \.offset) { index, entry in
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(entry.translation.map { "\(entry.text) — \($0)" } ?? entry.text).foregroundStyle(palette.ink).textSelection(.enabled)
+                        Text(citation([index + 1])).font(.system(size: 11)).foregroundStyle(palette.interim)
+                    }
+                }
+            }
+        }
+
         if !minutes.unread.isEmpty {
             let list = minutes.unread.map { "[\($0)]" }.joined(separator: " ")
             Text("⚠︎ " + tr("The model did not read these lines, so the notes may be missing something from them: \(list)", "모델이 읽지 않은 줄이 있어 그 내용이 빠졌을 수 있습니다: \(list)"))

@@ -7,6 +7,7 @@ import SwiftUI
 struct TranscriptPanelView: View {
     @ObservedObject var model: AppModel
     let palette: Theme.Palette
+    @State private var hoveredLine: TranscriptLine.ID?
 
     private static let timeFormatter: DateFormatter = {
         let formatter = DateFormatter()
@@ -58,10 +59,13 @@ struct TranscriptPanelView: View {
 
     private var conversation: some View {
         VStack(spacing: 0) {
-            if !(model.finalizedLines.isEmpty && model.partial.isEmpty) {
-                HStack {
+            let hasConversation = !(model.finalizedLines.isEmpty && model.partial.isEmpty)
+            if hasConversation || model.saveState != .off {
+                HStack(spacing: 8) {
+                    SaveStatusLine(model: model, palette: palette)
+                        .padding(.leading, 10)
                     Spacer(minLength: 0)
-                    newConversationButton
+                    if hasConversation { newConversationButton } else { Color.clear.frame(height: 38) }
                 }
                 .padding(.horizontal, 8)
                 Divider().overlay(palette.ink.opacity(0.08))
@@ -86,28 +90,38 @@ struct TranscriptPanelView: View {
                                 Text(emptyMessage)
                                     .font(.system(size: 12))
                                     .foregroundStyle(palette.interim)
+                                savingNote
                             }
                         }
                         ForEach(model.finalizedLines) { line in
+                            let mark = Mark(marked: line.marked, hovered: hoveredLine == line.id) { model.toggleMark(line.id) }
                             // A line keeps its translation after captions stop; only lines that never got one show the original.
-                            if let translation = line.displayTranslation {
-                                row(
-                                    time: Self.timeFormatter.string(from: line.time),
-                                    text: translation,
-                                    color: line.translation == nil ? palette.interim : palette.ink,
-                                    original: model.translationLayout == .both ? line.text : nil,
-                                    language: line.language, speaker: line.speaker, translated: true
-                                )
-                            } else {
-                                row(time: Self.timeFormatter.string(from: line.time), text: line.text, color: palette.ink, original: nil, language: line.language, speaker: line.speaker)
+                            Group {
+                                if let translation = line.displayTranslation {
+                                    row(
+                                        time: Self.timeFormatter.string(from: line.time),
+                                        text: translation,
+                                        color: line.translation == nil ? palette.interim : palette.ink,
+                                        original: model.translationLayout == .both ? line.text : nil,
+                                        language: line.language, speaker: line.speaker, translated: true, mark: mark
+                                    )
+                                } else {
+                                    row(time: Self.timeFormatter.string(from: line.time), text: line.text, color: palette.ink, original: nil, language: line.language, speaker: line.speaker, mark: mark)
+                                }
+                            }
+                            .contentShape(Rectangle())
+                            .onHover { inside in
+                                if inside { hoveredLine = line.id } else if hoveredLine == line.id { hoveredLine = nil }
                             }
                         }
                         if !model.partial.isEmpty {
+                            // The sentence is still being said: a mark waits for it to finish; a tap here asks for one.
+                            let mark = Mark(marked: model.markPending, hovered: true) { if !model.markPending { model.markMoment() } }
                             if model.translationActive, !model.translatedPartial.isEmpty {
                                 row(time: "·  ·  ·", text: model.translatedPartial, color: palette.interim,
-                                    original: model.translationLayout == .both ? model.partial : nil, language: model.partialLanguage, speaker: model.partialSpeaker, translated: true)
+                                    original: model.translationLayout == .both ? model.partial : nil, language: model.partialLanguage, speaker: model.partialSpeaker, translated: true, mark: mark)
                             } else {
-                                row(time: "·  ·  ·", text: model.partial, color: palette.interim, original: nil, language: model.partialLanguage, speaker: model.partialSpeaker)
+                                row(time: "·  ·  ·", text: model.partial, color: palette.interim, original: nil, language: model.partialLanguage, speaker: model.partialSpeaker, mark: mark)
                             }
                         }
                         Color.clear.frame(height: 1).id("end")
@@ -208,7 +222,13 @@ struct TranscriptPanelView: View {
 
     /// One sentence. The language that was spoken is labeled and comes first (small, muted); its translation is labeled
     /// too and is the main text, so the two never read as one mixed block.
-    private func row(time: String, text: String, color: Color, original: String?, language: String, speaker: Speaker?, translated: Bool = false) -> some View {
+    private struct Mark {
+        let marked: Bool
+        let hovered: Bool
+        let toggle: () -> Void
+    }
+
+    private func row(time: String, text: String, color: Color, original: String?, language: String, speaker: Speaker?, translated: Bool = false, mark: Mark? = nil) -> some View {
         let spoken = language.isEmpty ? model.activeSetup.heard.code : language
         let target = model.translationLanguage(forSpoken: spoken)
         return HStack(alignment: .firstTextBaseline, spacing: 14) {
@@ -218,6 +238,10 @@ struct TranscriptPanelView: View {
                     .foregroundStyle(palette.interim)
                 if let speaker {
                     SpeakerChip(speaker: speaker, palette: palette, size: 10)
+                }
+                if let mark {
+                    MarkButton(marked: mark.marked, showsEmpty: mark.hovered, palette: palette, action: mark.toggle)
+                        .padding(.leading, -3)
                 }
             }
             .frame(width: 58, alignment: .leading)
@@ -254,6 +278,29 @@ struct TranscriptPanelView: View {
         } else {
             content()
         }
+    }
+
+    /// Asked often before a first meeting: whether, where and what is kept.
+    private var savingNote: some View {
+        let folder = (Preferences.scriptDirectory.path as NSString).abbreviatingWithTildeInPath
+        return Button(action: { model.showTranscriptInFinder() }) {
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Image(systemName: "square.and.arrow.down").font(.system(size: 11, weight: .semibold))
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(tr("Everything said is saved automatically on this Mac, as text only, never the audio.",
+                            "말한 내용은 이 Mac에 글자로 자동 저장됩니다. 음성은 저장하지 않습니다."))
+                        .fixedSize(horizontal: false, vertical: true)
+                    Text(folder + "  ·  " + tr("Show the folder", "폴더 보기"))
+                        .underline()
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                }
+                .font(.system(size: 12))
+            }
+            .foregroundStyle(palette.interim)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 
     private var emptyMessage: String {

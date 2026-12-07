@@ -20,6 +20,11 @@ final class AppModel: ObservableObject {
     @Published private(set) var scriptFile: URL?
     /// Set when the transcript file can no longer be written; the captions keep working.
     @Published private(set) var transcriptWarning: String?
+    /// A mark asked for mid-sentence: it goes to that sentence once it is finished.
+    @Published private(set) var markPending = false
+    /// When a mark was last set, for the short confirmation on the subtitle bar.
+    @Published private(set) var lastMarkAt: Date?
+    private var pendingMarkSpeaker: Speaker?
 
     // MARK: Minutes
     /// Which view the transcript panel shows: the live conversation or the minutes draft of the meeting.
@@ -298,6 +303,44 @@ final class AppModel: ObservableObject {
         }
     }
 
+    // MARK: Marks
+
+    /// There is a sentence to mark, or one being said.
+    var canMark: Bool { !finalizedLines.isEmpty || (isRunning && !partial.isEmpty) }
+
+    /// ⌃⌥M: "come back to this". Mid-sentence it marks the sentence being said (once it is finished); otherwise the
+    /// last finished one, which is what was just read. It only ever marks: unmarking is done on the line in the panel.
+    func markMoment() {
+        if isRunning, !partial.isEmpty {
+            markPending = true
+            pendingMarkSpeaker = partialSpeaker
+            lastMarkAt = Date()
+        } else if let last = finalizedLines.last {
+            setMark(last.id, marked: true)
+        }
+    }
+
+    func toggleMark(_ id: TranscriptLine.ID) {
+        guard let line = finalizedLines.first(where: { $0.id == id }) else { return }
+        setMark(id, marked: !line.marked)
+    }
+
+    /// Shows the mark and writes it to the line's own transcript: the open one, or (after captions stopped, or for a line
+    /// of an earlier file still on screen) that file, reopened for one line.
+    private func setMark(_ id: TranscriptLine.ID, marked: Bool) {
+        guard let index = finalizedLines.firstIndex(where: { $0.id == id }) else { return }
+        let line = finalizedLines[index]
+        finalizedLines[index].marked = marked
+        if marked { lastMarkAt = Date() }
+        guard let file = line.file else { return }
+        if let recorder, recorder.fileURL == file {
+            recorder.appendMark(forSentenceAt: line.time, marked: marked, speaker: line.speaker)
+        } else if let reopened = try? ScriptRecorder(continuing: file, tagSpeakers: line.speaker != nil) {
+            reopened.appendMark(forSentenceAt: line.time, marked: marked, speaker: line.speaker)
+            reopened.close()
+        }
+    }
+
     /// There is something on the screen to start over from, or captions are running.
     var canStartNewConversation: Bool { isRunning || !finalizedLines.isEmpty || !partial.isEmpty }
 
@@ -323,6 +366,8 @@ final class AppModel: ObservableObject {
 
     private func clearConversation() {
         finalizedLines.removeAll()
+        markPending = false
+        pendingMarkSpeaker = nil
         awaitingTranslation.removeAll()
         partial = ""
         translatedPartial = ""
@@ -660,6 +705,7 @@ final class AppModel: ObservableObject {
             let tag = line.speaker.map { "[\($0.rawValue.uppercased())] " } ?? (activeSetup.isConversation && !line.language.isEmpty ? "[\(line.language.uppercased())] " : "")
             var text = "[\(formatter.string(from: line.time))] \(tag)\(line.text)"
             if let translation = line.translation { text += "\n[\(formatter.string(from: line.time))] → \(translation)" }
+            if line.marked { text += "\n[\(formatter.string(from: line.time))] \(line.speaker.map { "[\($0.rawValue.uppercased())] " } ?? "")\(ScriptParser.markSymbol)" }
             return text
         }.joined(separator: "\n")
     }
@@ -927,6 +973,8 @@ final class AppModel: ObservableObject {
         if recorder === localRecorder {
             localRecorder?.close()
             recorder = nil
+            markPending = false
+            pendingMarkSpeaker = nil
         }
         if generation == captureGeneration {
             engine = nil
@@ -1008,6 +1056,26 @@ final class AppModel: ObservableObject {
         }
     }
 
+    /// Whether what is on screen is being (or was) saved, and where.
+    var saveState: TranscriptSaveState {
+        TranscriptSaveState.resolve(
+            running: isRunning, file: scriptFile,
+            fileExists: scriptFile.map { FileManager.default.fileExists(atPath: $0.path) } ?? false,
+            hasLines: !finalizedLines.isEmpty, failure: transcriptWarning
+        )
+    }
+
+    /// The transcript itself, selected in Finder; the folder when there is no file yet.
+    func showTranscriptInFinder() {
+        if let file = saveState.file {
+            NSWorkspace.shared.activateFileViewerSelecting([file])
+        } else {
+            let directory = Preferences.scriptDirectory
+            try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            NSWorkspace.shared.open(directory)
+        }
+    }
+
     /// Whether there is a finished transcript from this run of the app that can be named.
     var canNameLastTranscript: Bool { !isRunning && !isWritingMinutes && scriptFile.map { FileManager.default.fileExists(atPath: $0.path) } == true }
 
@@ -1052,11 +1120,17 @@ final class AppModel: ObservableObject {
             line.speaker = event.speaker
             line.session = sessionIndex
             line.provisional = translationActive ? provisional : nil
+            line.file = recorder?.fileURL
             finalizedLines.append(line)
             if finalizedLines.count > Self.maxLines { finalizedLines.removeFirst(finalizedLines.count - Self.maxLines) }
             barEntries.append(BarEntry(id: line.id, time: event.timestamp, text: text))
             refreshBar()
             recorder?.append(TranscriptionEvent(text: text, isFinal: true, locale: event.locale, timestamp: spoken, speaker: event.speaker))
+            if markPending, pendingMarkSpeaker == nil || pendingMarkSpeaker == event.speaker {
+                markPending = false
+                pendingMarkSpeaker = nil
+                setMark(line.id, marked: true)
+            }
             if pipelines[language] != nil { awaitingTranslation.insert(line.id) }
             feed?.yield(.final(line.id, text, language: language))
         } else {

@@ -87,6 +87,8 @@ struct SubtitleBarView: View {
                     .buttonStyle(.plain)
                     .help(tr("Not now", "나중에"))
                     .accessibilityLabel(tr("Not now", "나중에"))
+                } else if case .saved = model.saveState {
+                    SavedChip(model: model, palette: palette, fontSize: fontSize)
                 } else {
                     Text(tr("Captions are off", "자막이 꺼져 있습니다"))
                         .font(.system(size: fontSize, weight: .medium))
@@ -138,6 +140,13 @@ struct SubtitleBarView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
         .padding(.horizontal, BarMetrics.horizontalPadding)
         .padding(.vertical, BarMetrics.verticalPadding)
+        .overlay(alignment: .top) {
+            HStack(spacing: 6) {
+                SaveFailureBadge(model: model)
+                MarkConfirmation(model: model, palette: palette)
+            }
+            .padding(.top, 4)
+        }
     }
 
     private func text(_ caption: Caption) -> Text {

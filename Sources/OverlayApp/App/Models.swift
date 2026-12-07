@@ -238,6 +238,10 @@ struct TranscriptLine: Identifiable, Equatable {
     var provisional: String?
     /// Which listening session produced this line; only the current session is back-filled with translations.
     var session = 0
+    /// The transcript file the line was written to, so a mark set later lands in the right file.
+    var file: URL?
+    /// The person marked this moment to come back to it.
+    var marked = false
 
     var displayTranslation: String? { translation ?? provisional }
 }

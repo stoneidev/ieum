@@ -139,6 +139,10 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         pause.keyEquivalentModifierMask = [.control, .option]
         pause.isEnabled = model.canPause || model.isPaused
         menu.addItem(pause)
+        let mark = action(tr("Mark this moment", "이 순간 표시"), #selector(markMoment), key: "m")
+        mark.keyEquivalentModifierMask = [.control, .option]
+        mark.isEnabled = model.canMark
+        menu.addItem(mark)
         let newConversation = action(tr("New conversation", "새 대화"), #selector(startNewConversation))
         newConversation.isEnabled = model.canStartNewConversation
         menu.addItem(newConversation)
@@ -179,6 +183,7 @@ final class MenuBarController: NSObject, NSMenuDelegate {
     @objc private func updateCheck() { checkForUpdates() }
     @objc private func showSetup() { openSetup() }
     @objc private func togglePause() { model.togglePause() }
+    @objc private func markMoment() { model.markMoment() }
     @objc private func startNewConversation() { model.startNewConversation() }
     @objc private func quit() { NSApp.terminate(nil) }
 

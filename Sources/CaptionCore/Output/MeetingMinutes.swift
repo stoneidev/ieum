@@ -212,7 +212,7 @@ public enum MinutesSource {
 /// Writes the minutes as a Markdown file with the headings in the reader's language.
 public enum MinutesMarkdown {
     struct Words {
-        let draft, summary, keyPoints, decisions, actions, questions, none, noSource, lines, unread: String
+        let draft, summary, keyPoints, decisions, actions, questions, none, noSource, lines, unread, marked: String
     }
 
     static func words(for language: SpokenLanguage) -> Words {
@@ -220,19 +220,23 @@ public enum MinutesMarkdown {
         case .english:
             Words(draft: "Draft made on this Mac by an on-device language model. Check every point against the lines it cites before relying on it.",
                   summary: "Summary", keyPoints: "Key points", decisions: "Decisions", actions: "Action items", questions: "Open questions",
-                  none: "None found.", noSource: "no source line", lines: "lines", unread: "The model did not read these lines, so the notes may be missing something from them:")
+                  none: "None found.", noSource: "no source line", lines: "lines", unread: "The model did not read these lines, so the notes may be missing something from them:",
+                  marked: "Marked during the meeting")
         case .korean:
             Words(draft: "이 Mac 안의 언어 모델이 만든 초안입니다. 믿고 쓰기 전에 각 항목이 가리키는 줄과 맞는지 확인하세요.",
                   summary: "요약", keyPoints: "핵심 내용", decisions: "결정 사항", actions: "할 일", questions: "남은 질문",
-                  none: "찾지 못했습니다.", noSource: "근거 줄 없음", lines: "줄", unread: "모델이 읽지 않은 줄이 있어 이 줄들의 내용이 빠졌을 수 있습니다:")
+                  none: "찾지 못했습니다.", noSource: "근거 줄 없음", lines: "줄", unread: "모델이 읽지 않은 줄이 있어 이 줄들의 내용이 빠졌을 수 있습니다:",
+                  marked: "회의 중에 표시한 순간")
         case .japanese:
             Words(draft: "このMacの中の言語モデルが作った下書きです。使う前に、各項目が示す行と合っているか確認してください。",
                   summary: "要約", keyPoints: "要点", decisions: "決定事項", actions: "やること", questions: "未解決の質問",
-                  none: "見つかりませんでした。", noSource: "根拠の行なし", lines: "行", unread: "モデルが読まなかった行があるため、これらの行の内容が抜けている可能性があります：")
+                  none: "見つかりませんでした。", noSource: "根拠の行なし", lines: "行", unread: "モデルが読まなかった行があるため、これらの行の内容が抜けている可能性があります：",
+                  marked: "会議中に印を付けた箇所")
         case .chinese:
             Words(draft: "这是由本机上的语言模型生成的草稿。使用前请对照每一项所引用的行进行核实。",
                   summary: "摘要", keyPoints: "要点", decisions: "决定事项", actions: "待办事项", questions: "遗留问题",
-                  none: "未找到。", noSource: "没有依据行", lines: "行", unread: "模型没有读取这些行，因此这些行的内容可能缺失：")
+                  none: "未找到。", noSource: "没有依据行", lines: "行", unread: "模型没有读取这些行，因此这些行的内容可能缺失：",
+                  marked: "会议中标记的时刻")
         }
     }
 
@@ -257,6 +261,24 @@ public enum MinutesMarkdown {
         case .actions: minutes.actions
         case .questions: minutes.questions
         }
+    }
+
+    /// The heading over the moments the person marked.
+    public static func markedHeading(language: SpokenLanguage) -> String { words(for: language).marked }
+
+    /// The person's own marks, quoted word for word from the transcript: not written by the model, so they need no check.
+    /// Empty when nothing was marked.
+    public static func markedSection(_ entries: [ScriptEntry], language: SpokenLanguage) -> String {
+        let marked = entries.enumerated().filter { $0.element.marked }
+        guard !marked.isEmpty else { return "" }
+        var out = "\n## \(ScriptParser.markSymbol) \(markedHeading(language: language))\n\n"
+        for (index, entry) in marked {
+            let clock = TranscriptExport.timecode(entry.offset, comma: false).prefix(8)
+            out += "- [\(index + 1)] \(clock) \(entry.text)"
+            if let translation = entry.translation { out += " — \(translation)" }
+            out += "\n"
+        }
+        return out
     }
 
     public static func render(_ minutes: MeetingMinutes, entries: [ScriptEntry], title: String, language: SpokenLanguage, template: MinutesTemplate = .meeting) -> String {
@@ -289,6 +311,7 @@ public enum MinutesMarkdown {
                 out += list(points(section, in: minutes))
             }
         }
+        out += markedSection(entries, language: language)
         if !minutes.unread.isEmpty {
             out += "\n> ⚠︎ \(w.unread) " + minutes.unread.map { "[\($0)]" }.joined(separator: " ") + "\n"
         }

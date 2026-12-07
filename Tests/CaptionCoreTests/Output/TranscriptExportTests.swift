@@ -34,6 +34,26 @@ struct TranscriptExportTests {
         #expect(script.entries.map(\.offset) == [30, 90])
     }
 
+    @Test func aMarkFindsItsSentenceAndALaterUnmarkWins() {
+        let marked = ScriptParser.parse(sample + "\n[10:00:05] ★\n[10:01:30] ★\n", timeZone: utc)
+        #expect(marked.entries.count == 3)
+        #expect(marked.entries.map(\.marked) == [true, false, true])
+        let unmarked = ScriptParser.parse(sample + "\n[10:00:05] ★\n[10:00:05] ☆\n", timeZone: utc)
+        #expect(unmarked.entries.map(\.marked) == [false, false, false])
+    }
+
+    @Test func aMarkWithNoSentenceAtItsTimeIsIgnored() {
+        let script = ScriptParser.parse(sample + "\n[10:00:07] ★\n", timeZone: utc)
+        #expect(script.entries.count == 3 && !script.entries.contains(where: \.marked))
+    }
+
+    @Test func markedLinesStandOutInMarkdownButNotInSubtitles() {
+        let script = ScriptParser.parse(sample + "\n[10:00:12] ★\n", timeZone: utc)
+        let md = TranscriptExport.render(script, format: .markdown, title: "T", timeZone: utc)
+        #expect(md.contains("**00:00:12** ★ `KO` QA가 끝나면 가능합니다."))
+        #expect(!TranscriptExport.render(script, format: .srt).contains("★"))
+    }
+
     @Test func srtHasNumberedCuesWithCommaMilliseconds() {
         let srt = TranscriptExport.render(ScriptParser.parse(sample, timeZone: utc), format: .srt)
         #expect(srt.hasPrefix("1\n00:00:05,000 --> 00:00:"))

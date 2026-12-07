@@ -96,6 +96,16 @@ struct MeetingMinutesTests {
         #expect(md.contains("- Update notes (Wednesday) ⚠︎ no source line\n"))
     }
 
+    @Test func markedMomentsAreQuotedFromTheTranscriptNotTheModel() {
+        var all = entries(["a", "b", "c"])
+        all[1].marked = true
+        all[1].translation = "비"
+        let minutes = MeetingMinutes(parts: [.init(lines: 1...3, summary: "S.")], decisions: [], actions: [])
+        let md = MinutesMarkdown.render(minutes, entries: all, title: "T", language: .english)
+        #expect(md.contains("## ★ Marked during the meeting\n\n- [2] 00:00:10 b — 비\n"))
+        #expect(!MinutesMarkdown.render(minutes, entries: entries(["a"]), title: "T", language: .english).contains("★"))
+    }
+
     @Test func severalPartsListTheirLineRanges() {
         let minutes = MeetingMinutes(
             parts: [.init(lines: 1...5, summary: "First."), .init(lines: 6...9, summary: "Second.")],

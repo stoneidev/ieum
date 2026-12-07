@@ -7,18 +7,26 @@ public struct ScriptEntry: Equatable, Sendable {
     public var language: String?
     public var text: String
     public var translation: String?
+    /// The person marked this moment while it was said, to come back to it.
+    public var marked: Bool
 
-    public init(offset: TimeInterval, language: String? = nil, text: String, translation: String? = nil) {
+    public init(offset: TimeInterval, language: String? = nil, text: String, translation: String? = nil, marked: Bool = false) {
         self.offset = offset
         self.language = language
         self.text = text
         self.translation = translation
+        self.marked = marked
     }
 }
 
 /// Reads the text files `ScriptRecorder` writes: a `# Transcript … started yyyy-MM-dd HH:mm:ss` header, then one
-/// `[HH:mm:ss] sentence` line per sentence and `[HH:mm:ss] → translation` lines for translations.
+/// `[HH:mm:ss] sentence` line per sentence, `[HH:mm:ss] → translation` lines for translations and `[HH:mm:ss] ★` / `☆`
+/// lines that mark or unmark the sentence spoken at that time.
 public enum ScriptParser {
+    /// A recognizer never writes these on their own as a sentence, so they cannot be mistaken for speech.
+    public static let markSymbol = "★"
+    public static let unmarkSymbol = "☆"
+
     public struct Script: Equatable, Sendable {
         public var startedAt: Date?
         public var entries: [ScriptEntry]
@@ -57,6 +65,15 @@ public enum ScriptParser {
             let content = (group(6) ?? "").trimmingCharacters(in: .whitespaces)
             guard !content.isEmpty else { continue }
 
+            if group(5) == nil, content == markSymbol || content == unmarkSymbol {
+                // Written after its sentence (a mark can only be set on a finished one), at that sentence's own time.
+                let tag = group(4)?.lowercased()
+                let speaker = tag.flatMap { speakerTags.contains($0) ? $0 : nil }
+                if let index = entries.indices.last(where: { times[$0] == stamp && (speaker == nil || entries[$0].language == speaker) }) {
+                    entries[index].marked = content == markSymbol
+                }
+                continue
+            }
             if group(5) != nil {
                 // A translation belongs to the latest sentence written at the same time that has none yet. In a call
                 // both sides can speak in the same second, so the speaker tag has to match too.
@@ -155,7 +172,8 @@ public enum TranscriptExport {
             guard let first = lines.first else { continue }
             let clock = timecode(entry.offset, comma: false).prefix(8)
             let tag = entry.language.map { " `\($0.uppercased())`" } ?? ""
-            out += "**\(clock)**\(tag) \(first)"
+            let mark = entry.marked ? " \(ScriptParser.markSymbol)" : ""
+            out += "**\(clock)**\(mark)\(tag) \(first)"
             for extra in lines.dropFirst() { out += "  \n> \(extra)" }
             out += "\n\n"
         }

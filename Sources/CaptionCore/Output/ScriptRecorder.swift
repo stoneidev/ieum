@@ -108,6 +108,16 @@ public final class ScriptRecorder: @unchecked Sendable {
         }
     }
 
+    /// Marks (or, with `marked: false`, unmarks) the sentence spoken at `time` as `[HH:mm:ss] ★` / `☆`. A later line
+    /// overrides an earlier one, so the file stays append-only while the person changes their mind.
+    public func appendMark(forSentenceAt time: Date, marked: Bool = true, speaker: Speaker? = nil) {
+        let line = "[\(Self.format(time, "HH:mm:ss", timeZone))] \(tag(locale: nil, speaker: speaker))\(marked ? ScriptParser.markSymbol : ScriptParser.unmarkSymbol)\n"
+        lock.withLock {
+            guard !closed else { return }
+            write(line)
+        }
+    }
+
     public func close() {
         lock.withLock {
             guard !closed else { return }

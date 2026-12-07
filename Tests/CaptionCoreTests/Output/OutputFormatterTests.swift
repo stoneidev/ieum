@@ -408,6 +408,31 @@ struct ScriptRecorderTests {
         #expect(text.hasPrefix("# Transcript (en-US)"))
     }
 
+    @Test func marksAreWrittenAtTheSentencesOwnTimeAndReadBack() throws {
+        let dir = tempDir()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let recorder = try ScriptRecorder(directory: dir, locale: "en-US", startedAt: sampleDate, timeZone: utc)
+        let spoken = sampleDate.addingTimeInterval(5)
+        recorder.append(TranscriptionEvent(text: "Check the budget.", isFinal: true, locale: "en-US", timestamp: spoken))
+        recorder.append(TranscriptionEvent(text: "Next topic.", isFinal: true, locale: "en-US", timestamp: sampleDate.addingTimeInterval(9)))
+        recorder.appendMark(forSentenceAt: spoken)
+        let text = try String(contentsOf: recorder.fileURL, encoding: .utf8)
+        #expect(text.hasSuffix("[07:08:14] ★\n"))
+        let entries = ScriptParser.parse(text, timeZone: utc).entries
+        #expect(entries.map(\.marked) == [true, false])
+    }
+
+    @Test func aCallMarkCarriesTheSpeaker() throws {
+        let dir = tempDir()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let recorder = try ScriptRecorder(directory: dir, locale: "call", startedAt: sampleDate, timeZone: utc, tagSpeakers: true)
+        recorder.append(TranscriptionEvent(text: "Mine.", isFinal: true, locale: "en-US", timestamp: sampleDate, speaker: .me))
+        recorder.append(TranscriptionEvent(text: "Theirs.", isFinal: true, locale: "en-US", timestamp: sampleDate, speaker: .them))
+        recorder.appendMark(forSentenceAt: sampleDate, speaker: .me)
+        let entries = ScriptParser.parse(try String(contentsOf: recorder.fileURL, encoding: .utf8), timeZone: utc).entries
+        #expect(entries.map(\.marked) == [true, false])
+    }
+
     @Test func createsMissingDirectory() throws {
         let dir = tempDir().appendingPathComponent("nested/deeper")
         defer { try? FileManager.default.removeItem(at: dir.deletingLastPathComponent().deletingLastPathComponent()) }
