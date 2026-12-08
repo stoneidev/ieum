@@ -1103,9 +1103,10 @@ final class AppModel: ObservableObject {
     private func apply(_ event: TranscriptionEvent) {
         // The person is quietly dictating a reply on the same microphone: that is not part of the meeting.
         if dictationActive, source != .system { return }
-        let text = corrector.correct(RepetitionGuard.collapse(TranscriptCleaner.clean(event.text)))
+        var text = corrector.correct(RepetitionGuard.collapse(TranscriptCleaner.clean(event.text)))
         let language = String(event.locale.prefix(2))
         if event.isFinal {
+            text = ChinesePunctuation.finalized(text, language: language)
             // In a call the other side may still be mid-sentence: a sentence that ended on one side keeps that line on screen.
             let otherIsSpeaking = event.speaker != nil && !partial.isEmpty && partialSpeaker != event.speaker
             let provisional = !otherIsSpeaking && !translatedPartial.isEmpty ? translatedPartial : nil

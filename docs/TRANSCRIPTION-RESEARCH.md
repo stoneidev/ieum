@@ -66,7 +66,7 @@ Also worth doing, small: count numbers fairly in `TextMetrics`/`report.py`. The 
 | English | 3/3, 90/90 in 6 min | Casing correct; commas 35/36 |
 | Korean | 15/15, 90/90; first `안녕하세요` lacks a period | Spacing differs (`확인해주세요`), the cause of the "33 % WER" |
 | Japanese | 6/6 | `第二4半期` (mixed numerals) once |
-| Chinese | **2/6** on the gap sample, 2/3 continuous; stray space before `，` | Cheap fix for zh: add `。` to a final without end punctuation, drop the space before full-width punctuation |
+| Chinese | **2/6** on the gap sample, 2/3 continuous; stray space before `，` | Cheap fix for zh: add `。` to a final without end punctuation, drop the space before full-width punctuation (done: `ChinesePunctuation`, 2/6 → 6/6, docs/BENCHMARKS.md) |
 
 The legacy recognizer formats numbers a little better in English (`9:30`, `7731`, `March 3`, WER canon. 0 %), worse in Korean
 (`200,004,000 만원`, CER 25 %), and splits Korean words with spaces. Not a reason to switch engines.

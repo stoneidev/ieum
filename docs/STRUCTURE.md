@@ -22,7 +22,7 @@ Sources/CaptionCore/
   Audio/ Engines/ Translation/ Output/ Protocols/
   Meeting/   Scenario, MeetingSetup, MeetingApps
   Reply/     ReplyHelper, ReplyHistory, ReplyPrompt
-  Text/      TranscriptCleaner, vocabulary, TextMetrics
+  Text/      TranscriptCleaner, ChinesePunctuation, vocabulary, TextMetrics
   Support/   coffee-ask state
   Updates/   update feed / What's new selection
   Display/   pointer avoidance (pure geometry + fade policy)

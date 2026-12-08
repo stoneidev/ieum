@@ -47,6 +47,8 @@ struct CaptionBench: AsyncParsableCommand {
     var conversation = false
     @Option(help: "With --conversation: the languages spoken in the audio, in order, e.g. en,ko,en,ko.")
     var expectedLanguages: String?
+    @Flag(help: "Keep Chinese finals as the recognizer wrote them (no added 。, spaces next to full-width punctuation kept).")
+    var noFinalPunctuation = false
 
     struct Run: Codable {
         var startupSeconds = 0.0
@@ -57,6 +59,9 @@ struct CaptionBench: AsyncParsableCommand {
         var cpuPercent = 0.0
         var peakRSSMB = 0.0
         var finals = 0
+        /// Finals that end with a sentence mark, and spaces next to full-width punctuation (Chinese punctuation check).
+        var endMarkedFinals = 0
+        var straySpaces = 0
         var recognized = ""
         var meanConfidence: Double?
         var languageSequence: String?
@@ -160,7 +165,9 @@ struct CaptionBench: AsyncParsableCommand {
         var lastFinal: ContinuousClock.Instant?
         for try await event in started.events {
             let now = clock.now
-            let text = event.text.trimmingCharacters(in: .whitespacesAndNewlines)
+            var text = event.text.trimmingCharacters(in: .whitespacesAndNewlines)
+            // Like the app: finished Chinese sentences get their end mark and lose stray spaces.
+            if event.isFinal, !noFinalPunctuation { text = ChinesePunctuation.finalized(text, language: String(event.locale.prefix(2))) }
             if dump {
                 let range = event.audioStart.map { String(format: "%.1f-%.1f", $0, event.audioEnd ?? 0) } ?? "-"
                 FileHandle.standardError.write(Data(String(format: "%6.2fs %@ %@ conf=%@ range=%@ | %@\n", Self.seconds(now - zero), event.locale, event.isFinal ? "FINAL " : "interim", event.confidence.map { String(format: "%.2f", $0) } ?? "-", range, text).utf8))
@@ -173,6 +180,8 @@ struct CaptionBench: AsyncParsableCommand {
                 if languages.last != language { languages.append(language) }
                 lastFinal = now
                 run.finals += 1
+                if ChinesePunctuation.endsSentence(text) { run.endMarkedFinals += 1 }
+                run.straySpaces += ChinesePunctuation.straySpaces(text)
                 if let pipeline {
                     let id = UUID()
                     pendingFinalTimes[id] = now

@@ -108,6 +108,27 @@ gate was measured before shipping v0.18.6 (`caption-bench`, 2 runs each, v0.18.3
 피그머, close to the 24 % of `--no-fast`), final delay 0.48–0.53 → 0.61 s; plain Korean (`ko-KR.wav`) CER 1.8 % in both, final delay 0.53 → 0.56 s
 (no false hold). CPU 0.8–1.0 % → 2.2–2.6 % for the second analyzer. Real speech is not measured.
 
+## Chinese final punctuation
+
+SpeechTranscriber's Chinese finals often have no end mark and a space before full-width punctuation (`如果有问题 ，请随时提出。`).
+`ChinesePunctuation.finalized` (app and `caption-bench`, finals only, `zh` only) adds `。` when a sentence has no end mark (inside a closing
+quote; a trailing `，`/`、` becomes `。`) and removes whitespace next to full-width punctuation. Interims are not touched.
+`caption-bench` now reports `endMarkedFinals` and `straySpaces`; `--no-final-punctuation` keeps the raw text. 3 runs each
+(`Benchmarks/research/run.sh`; before = the v0.19.0 bench, counted from the `--dump` finals; after = this change; `--no-final-punctuation`
+gave the before numbers again, 2/6 and 1):
+
+| Case | Finals | Ending with a sentence mark | Stray spaces | CER | CPU |
+|---|---|---|---|---|---|
+| `gaps-zh-CN` (6 sentences, 1.2 s gaps) | 6 → 6 | **2 → 6** | 1 → 0 | 0.0 % → 0.0 % | 1.0 → 1.1 % |
+| `zh-CN` (continuous, 3 sentences) | 1 → 1 | 1 → 1 | 1 → 0 | 0.0 % → 0.0 % | 1.3 → 1.2 % |
+| `pad-zh-CN` (0.5 s silence first) | 1 → 1 | 1 → 1 | 1 → 0 | 0.0 % → 0.0 % | 1.3 → 1.2 % |
+| `gaps-ko-KR` (control, after only) | 6 | 6 | 0 | 0.0 % | 1.5 % |
+
+CER ignores punctuation, so it cannot move; it stayed 0.0 %. In the app (Developer ID build, `-heardLanguage zh`, system sound, `say -v Tingting`,
+zh → ko translation) all four sentences were shown, translated and saved with `。` and `如果有问题，请随时提出。` without the space.
+Not measured: whether the added `。` changes zh → en/ko translation quality (`caption-bench` translates only from en/ko), and real speech.
+Japanese already kept its ends 6/6 and is left as it is.
+
 ## Meeting-notes prompt (`minutes-eval`)
 
 The minutes, lecture notes and conversation summaries are written by the on-device model (Foundation Models) from `MinutesPrompt` (the instructions,
